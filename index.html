@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111713">
+  <meta name="description" content="Laboratorio local de visión por computadora para Makasan Control IoT.">
+  <title>Makasan · Laboratorio de gestos</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
+  <link rel="stylesheet" href="./css/app.css">
+  <script type="module" src="./js/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./"><span class="brand-mark">M</span><span>MAKASAN<span class="gold">/LAB</span><small>VISIÓN · GESTOS IoT</small></span></a>
+    <div class="status-list" aria-label="Estado de conexiones">
+      <span class="status-chip"><i id="api-led"></i> API <b id="api-state">Sin verificar</b></span>
+      <span class="status-chip"><i id="ws-led"></i> WSS <b id="ws-state">Sin conectar</b></span>
+      <span class="status-chip"><i id="vision-led"></i> Visión <b id="vision-state">Local</b></span>
+      <span class="mode-chip" id="mode-badge">LOCAL · SOLO LECTURA</span>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <div class="page-heading">
+      <div><p class="eyebrow">CONTROL POR VISIÓN</p><h1>Laboratorio Makasan</h1></div>
+      <div class="safety-pill"><span></span> Activación manual antes de mover</div>
+    </div>
+
+    <nav class="view-tabs" role="tablist" aria-label="Secciones del laboratorio">
+      <button id="tab-control-button" class="view-tab active" type="button" role="tab" aria-selected="true" aria-controls="tab-control">Control en vivo</button>
+      <button id="tab-guide-button" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-guide">Movimientos e historial</button>
+    </nav>
+
+    <section id="tab-control" class="tab-panel active" role="tabpanel" aria-labelledby="tab-control-button">
+      <div class="control-layout">
+        <article class="panel camera-panel">
+          <div class="panel-heading"><div><p class="eyebrow">CÁMARA EN VIVO</p><h2>Seguimiento de manos</h2></div><span id="camera-state" class="small-state">Cámara cerrada</span></div>
+          <div class="camera-stage" id="camera-stage">
+            <video id="camera-video" playsinline muted aria-label="Vista local de la cámara"></video>
+            <canvas id="overlay" aria-hidden="true"></canvas>
+            <div id="camera-placeholder" class="camera-placeholder"><span class="camera-icon" aria-hidden="true">◉</span><strong>La cámara está apagada</strong><span>Iníciala para detectar las manos.</span></div>
+            <div class="camera-tag">PROCESAMIENTO LOCAL</div>
+          </div>
+          <div class="camera-actions">
+            <button id="camera-toggle" class="btn btn-gold" type="button">Iniciar cámara</button>
+            <button id="calibrate" class="btn btn-outline-gold" type="button" disabled>Calibrar neutro</button>
+            <label class="fps-label" for="fps-limit">FPS <select id="fps-limit" class="form-select form-select-sm"><option value="10">10</option><option value="15" selected>15</option><option value="20">20</option></select></label>
+            <span id="hand-count" class="small-state ms-auto">0 manos</span>
+          </div>
+        </article>
+
+        <div class="live-sidebar">
+          <article class="panel gesture-panel">
+            <div class="panel-heading"><div><p class="eyebrow">ESTADO EN VIVO</p><h2 id="gesture-name">Sin gesto</h2></div><span id="confidence-readout" class="local-tag">—</span></div>
+            <p id="gesture-detail" class="gesture-detail">Muestra ambas manos para comenzar.</p>
+            <div class="hand-status-grid">
+              <div class="gesture-cell"><span>Mano izquierda</span><strong id="left-gesture">Sin seguimiento</strong></div>
+              <div class="gesture-cell"><span>Mano derecha</span><strong id="right-gesture">Sin seguimiento</strong></div>
+            </div>
+            <div class="current-action"><span>Última señal</span><strong id="current-action">Esperando movimiento</strong></div>
+          </article>
+
+          <article class="panel control-panel">
+            <div class="panel-heading"><div><p class="eyebrow">VEHÍCULO Y DEMO</p><h2>Conexión de control</h2></div></div>
+            <div class="mode-switch" role="group" aria-label="Modo de operación">
+              <button id="simulation-mode" class="mode-option active" type="button" aria-pressed="true">Simulación local</button>
+              <button id="real-mode" class="mode-option" type="button" aria-pressed="false">Conectar API</button>
+            </div>
+            <div id="real-controls" class="real-controls" hidden>
+              <div class="select-grid">
+                <label class="field-label" for="vehicle-select">Vehículo<select id="vehicle-select" class="form-select"><option value="">Selecciona un vehículo</option></select></label>
+                <label class="field-label" for="demo-select">Demo<select id="demo-select" class="form-select"><option value="">Conecta un vehículo para cargar demos</option></select></label>
+              </div>
+              <div class="send-row">
+                <button id="arm-control" class="btn btn-gold" type="button" disabled>Activar control</button>
+                <button id="stop-control" class="btn btn-stop" type="button" disabled>DETENER</button>
+                <button id="run-demo" class="btn btn-outline-gold" type="button" disabled>Ejecutar demo</button>
+                <button id="disconnect-ws" class="btn btn-outline-secondary" type="button" disabled>Desconectar WSS</button>
+              </div>
+            </div>
+            <p id="auth-message" class="feedback" role="status" aria-live="polite">Simulación local: no se envían órdenes.</p>
+            <div class="connection-strip"><span>API <strong id="http-result">Sin conectar</strong></span><span>WSS <strong id="ws-event">Sin evento</strong></span></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-guide" class="tab-panel guide-layout" role="tabpanel" aria-labelledby="tab-guide-button" hidden>
+      <article class="panel mapping-panel">
+        <div class="panel-heading"><div><p class="eyebrow">REFERENCIA</p><h2>Posturas y movimientos</h2></div></div>
+        <p class="muted">Calibra ambas palmas abiertas. Mantén una inclinación direccional 350 ms; LED/sonido 600 ms y doble pinza 900 ms. Regresar a neutro o perder seguimiento detiene el movimiento activo.</p>
+        <div class="table-responsive"><table class="table table-dark align-middle"><thead><tr><th>Mano</th><th>Postura</th><th>Movimiento</th><th>Código</th></tr></thead><tbody id="mapping-list"><tr><td colspan="4">Conecta un vehículo para cargar el catálogo.</td></tr></tbody></table></div>
+      </article>
+      <article class="panel console-panel">
+        <div class="panel-heading"><div><p class="eyebrow">TRÁFICO Y ACTIVIDAD</p><h2>Historial del laboratorio</h2></div><button id="clear-log" class="btn btn-sm btn-outline-secondary" type="button">Limpiar</button></div>
+        <div class="event-grid"><div><span>Último evento WSS</span><strong id="ws-event-history">Sin evento</strong></div><div><span>Detalle de la API</span><strong>Órdenes por REST · señales recibidas por WSS</strong></div></div>
+        <pre id="event-payload" class="event-payload" aria-live="polite">Esperando señales del WebSocket…</pre>
+        <ol id="event-log" class="event-log" aria-live="polite"><li><time>--:--:--</time><span>Laboratorio listo. La simulación local no envía órdenes.</span></li></ol>
+      </article>
+    </section>
+  </main>
+  <footer>MAKASAN · LABORATORIO CV <span>· Cámara local · REST para órdenes · WSS para eventos</span></footer>
+</body>
+</html>
